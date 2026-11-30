@@ -288,6 +288,44 @@ conflicting_change() {   # this Mac edits a line another Mac changed too
     [[ "$(calls)" != *bootstrap* ]]
 }
 
+# A work laptop logs in to GitHub with a work account, which can read the
+# repo but not push to it. Its dsync only receives: what changed on it stays
+# there, uncommitted, and nothing is pushed.
+read_only_mac() {   # origin on GitHub as gh sees it; $1 = whether the login can push
+    git config --global url."$WORK/github.git".insteadOf https://github.com/kulesh/dotfiles.git
+    git -C "$WORK/this" remote set-url origin https://github.com/kulesh/dotfiles.git
+    printf '#!/bin/sh\n[ "$1 $2" = "api repos/kulesh/dotfiles" ] && echo %s\n' "$1" > "$STUBS/gh"
+    chmod +x "$STUBS/gh"
+}
+
+@test "a Mac whose GitHub login can't push only receives: nothing committed or pushed, other Macs' changes applied" {
+    read_only_mac false
+    echo "local" > "$WORK/this/new-file"
+    other_mac_commits "three"
+    sync "" ""
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"receives only"* ]]
+    [[ "$output" != *"Commit these"* ]]
+    [ "$(cat "$WORK/this/settings")" = "three" ]
+    [ -f "$WORK/this/new-file" ]
+    [ -n "$(git -C "$WORK/this" status --porcelain)" ]
+    [ "$(github_log | head -1)" = "other: update settings" ]
+    [ "$(calls)" = "mise bootstrap --yes" ]
+    [ "$(git -C "$WORK/this" config --bool dotfiles.readonly)" = true ]
+}
+
+@test "a Mac that can push again shares again" {
+    read_only_mac false
+    sync "" ""
+    read_only_mac true
+    echo "local" > "$WORK/this/new-file"
+    sync y ""
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Commit these"* ]]
+    [ "$(github_log | head -1)" = "$(hostname -s): update new-file" ]
+    [ -z "$(git -C "$WORK/this" config --bool dotfiles.readonly)" ]
+}
+
 # dsync commits into a public repo: files that are usually secrets never go.
 @test "the repo ignores files that usually hold secrets, but not .env.example" {
     for file in .env .env.production app/.env.local certs/server.pem certs/server.key id_ed25519 auth.json credentials.json; do

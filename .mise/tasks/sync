@@ -16,6 +16,23 @@ conflicts() { git diff --name-only --diff-filter=U; }
 applied_file=$(git rev-parse --absolute-git-dir)/dotfiles-applied
 applied=$(cat "$applied_file" 2>/dev/null || true)
 
+# A Mac whose GitHub login can't push here (a work account) only receives:
+# what changed on it stays there, uncommitted, and nothing is pushed. GitHub
+# says, each run; only a plain no counts, so offline nothing changes. The
+# answer is kept in this clone for the shell's status line.
+receives_only() {
+    # The URL as configured, not as url.insteadOf rewrites it.
+    [[ $(git config --get remote.origin.url) =~ 'github\.com[:/]([^/]+/[^/]+)$' ]] || return 1
+    [[ $(gh api "repos/${match[1]%.git}" --jq .permissions.push 2>/dev/null) == false ]]
+}
+if receives_only; then
+    readonly_mac=true
+    git config dotfiles.readonly true
+else
+    readonly_mac=false
+    git config --unset dotfiles.readonly || true
+fi
+
 if rebasing; then
     resumed=true   # a previous sync stopped at a conflict
 else
@@ -30,7 +47,9 @@ else
     # Changes here are mostly tools writing through the links (lazy-lock.json,
     # agent settings, `packages use`). Commit them so they reach the other
     # Macs, or keep them on this Mac for now; the pull goes ahead either way.
-    if [[ -n $(git status --porcelain) ]]; then
+    if [[ $readonly_mac == true ]]; then
+        echo "This Mac receives only: its GitHub login can't push to $(git config --get remote.origin.url). Its changes stay here."
+    elif [[ -n $(git status --porcelain) ]]; then
         # Every file, not a new directory as one line: the list is what you
         # agree to commit, and the commit message names each file.
         git status --short --untracked-files=all
@@ -88,7 +107,10 @@ if ! git merge-base --is-ancestor '@{upstream}' HEAD; then
     exit 1
 fi
 
-if (( $(git rev-list --count '@{upstream}..HEAD') )); then
+ahead=$(git rev-list --count '@{upstream}..HEAD')
+if (( ahead )) && [[ $readonly_mac == true ]]; then
+    echo "$ahead commit(s) of this Mac's stay here: it can't push."
+elif (( ahead )); then
     git push --quiet
     echo "Pushed this Mac's changes."
 fi
