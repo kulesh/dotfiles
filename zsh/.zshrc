@@ -94,8 +94,11 @@ if [[ -o interactive ]]; then
         changed=(${(f)"$(git -C "$DOTFILES" --no-optional-locks status --porcelain)"})   # no index lock while dsync may run
         local behind=${counts%%$'\t'*} ahead=${counts##*$'\t'}
         (( behind )) && state+=("$behind from other Macs")
-        (( ahead )) && state+=("$ahead to share")
-        (( $#changed )) && state+=("$#changed changed here")
+        # A Mac that only receives (dsync found it can't push) has nothing to share.
+        if [[ $(git -C "$DOTFILES" config --bool dotfiles.readonly) != true ]]; then
+            (( ahead )) && state+=("$ahead to share")
+            (( $#changed )) && state+=("$#changed changed here")
+        fi
         if (( $#state )); then print "dotfiles: ${(j:, :)state}. Run dsync."; fi
     }
 

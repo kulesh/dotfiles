@@ -38,6 +38,10 @@ Two git defaults support this. `pushInsteadOf` pushes HTTPS GitHub clones over S
 - **Autostash only:** the pull succeeds, but the local changes never reach the other Macs, so the divergence stays.
 - **Auto-resolving conflicts (ours/theirs):** it's right for `lazy-lock.json` and silently wrong for real config.
 
+## A Mac that only receives
+
+A work laptop logs in to GitHub with a work account, which can read this public repo but not push to it. Each run, dsync asks GitHub (`gh api repos/<owner>/<repo> --jq .permissions.push`). On a plain no it only receives: it pulls and applies, offers no commit, pushes nothing, and says so; what changed on that Mac stays there, uncommitted. The answer is kept in the clone (`git config dotfiles.readonly`), so a new shell's status line doesn't ask it to share. No answer (offline, logged out, an origin not on GitHub) changes nothing. Giving the work account write access to the personal repo was the alternative: its commits would be signed by keys on the work account, and the personal repo would trust a work login.
+
 ## Consequences
 
 - The dotfiles repo history now includes machine-generated commits named after the Mac, such as `shadow: update lazy-lock.json`
