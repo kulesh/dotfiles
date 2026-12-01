@@ -1,11 +1,12 @@
 {
-  "lastChangelogVersion": "0.67.1",
+  "lastChangelogVersion": "1.2.0",
   "defaultProvider": "openai-codex",
-  "defaultModel": "gpt-5.4",
+  "defaultModel": "gpt-5.6-sol",
   "packages": [
     "npm:@the-forge-flow/visual-explainer-pi",
     "npm:pi-annotate",
     "npm:pi-powerline-footer",
     "npm:pi-design-deck"
-  ]
+  ],
+  "theme": "dark"
 }
