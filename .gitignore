@@ -1,5 +1,8 @@
 *-internal
-*keys*
+# Key files by name (keys.json, .keys.json, api.keys), not anything that
+# mentions keys: *keys* once kept ADR-015 out of git.
+*keys.json
+*.keys
 
 ssh/.ssh/*
 !ssh/.ssh/config
