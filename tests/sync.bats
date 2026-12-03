@@ -326,9 +326,20 @@ read_only_mac() {   # origin on GitHub as gh sees it; $1 = whether the login can
     [ -z "$(git -C "$WORK/this" config --bool dotfiles.readonly)" ]
 }
 
+# A pattern broad enough to swallow the repo's own files fails silently:
+# *keys* once kept ADR-015 and lib/keys.zsh out of git.
+@test "nothing the repo's own docs, code and tests are made of is ignored" {
+    run git -C "$DOTFILES_ROOT" ls-files --others --ignored --exclude-standard -- \
+        docs lib tests bin .mise mise/.config/mise/tasks README.md CLAUDE.md
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+    run git -C "$DOTFILES_ROOT" check-ignore -q docs/adrs/015-github-keys-in-the-secure-enclave.md
+    [ "$status" -ne 0 ]
+}
+
 # dsync commits into a public repo: files that are usually secrets never go.
 @test "the repo ignores files that usually hold secrets, but not .env.example" {
-    for file in .env .env.production app/.env.local certs/server.pem certs/server.key id_ed25519 auth.json credentials.json; do
+    for file in .env .env.production app/.env.local certs/server.pem certs/server.key id_ed25519 auth.json credentials.json keys.json .keys.json api.keys; do
         git -C "$DOTFILES_ROOT" check-ignore -q "dev/dev/docs/$file"
     done
     run git -C "$DOTFILES_ROOT" check-ignore -q mise/.config/mise/tasks/mkproject/fastapi/files/.env.example
