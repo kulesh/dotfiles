@@ -409,6 +409,26 @@ STUB
     [ "$(grep -c "Include ~/.config/colima/ssh_config" "$TARGET/.ssh/config")" -eq 1 ]
 }
 
+# Apple's /etc/ssh/crypto.conf moves ecdh-sha2-nistp256 to the front of
+# KexAlgorithms (^), so macOS's ssh skips post-quantum key exchange with
+# almost every server. Every host prefers the hybrids; GitHub allows only
+# them. ssh takes the first value it reads, so GitHub's block comes first.
+@test "every other host prefers post-quantum key exchange, after GitHub's stricter block" {
+    preview
+    [ "$status" -eq 0 ]
+    local config=$TARGET/.ssh/config
+    local github=$(grep -n '^Host github.com' "$config" | cut -d: -f1)
+    local all=$(grep -n '^Host \*$' "$config" | cut -d: -f1)
+    [ -n "$github" ]
+    [ -n "$all" ]
+    [ "$github" -lt "$all" ]
+    sed -n '/^Host \*$/,/^Host /p' "$config" | grep -qx "  KexAlgorithms ^mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com"
+    if ssh -Q kex | grep -qx mlkem768x25519-sha256; then
+        [ "$(HOME="$TARGET" ssh -G -F "$config" example.com | awk '$1 == "kexalgorithms" { print $2 }' | cut -d, -f1)" = mlkem768x25519-sha256 ]
+        [ "$(HOME="$TARGET" ssh -G -F "$config" github.com | awk '$1 == "kexalgorithms" { print $2 }')" = "mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com" ]
+    fi
+}
+
 @test "ssh signs in to GitHub with the enclave key first, through Apple's provider" {
     preview
     [ "$status" -eq 0 ]
