@@ -20,9 +20,10 @@ rmproject = "mise -C / run project:remove --from \"$PWD\""
 workon = "mise -C / run project:workon"
 cdproject = "mise -C / run project:root --from \"$PWD\""
 list_project_types = "mise -C / run project:types"
-# Upgrade packages (~/.dotfiles/.mise.toml, read only from there) and global
-# tools in one run; share and apply dotfile changes between Macs.
-mup = "mise -C \"$DOTFILES\" bootstrap --only packages,tools --upgrade"
+# mup: mise updates itself (it came from its own installer, ADR-016), then
+# upgrades packages (~/.dotfiles/.mise.toml, read only from there) and global
+# tools in one run. dsync: share and apply dotfile changes between Macs.
+mup = "mise self-update --yes; mise -C \"$DOTFILES\" bootstrap --only packages,tools --upgrade"
 dsync = "mise -C \"$DOTFILES\" run sync"
 
 [settings]

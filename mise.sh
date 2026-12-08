@@ -35,11 +35,12 @@ eval "$("$brew" shellenv)"
 #    comes before mise: its .mise.toml says how new a mise it needs.
 [[ -d $dotfiles ]] || git clone "$repo" "$dotfiles"
 
-# 4. mise, via Homebrew so `mup` upgrades it along with everything else. An
-#    older mise than the config's min_version misreads it, so a Homebrew mise
-#    below that (or one that doesn't run) is upgraded; one that meets it is
-#    left alone, since keeping it current is mup's job and brew upgrade can
-#    hang. A mise installed another way keeps its own updater.
+# 4. mise, from its own installer, in ~/.local/bin (it checks the download's
+#    checksum). It updates itself: mup runs mise self-update, which checks
+#    each release's signature. A Homebrew mise from before is moved over by
+#    bootstrap; upgrading it ran mise's own Homebrew code over its binary,
+#    which broke. An older mise than the config's min_version misreads it,
+#    so one below that updates itself first.
 version_ge() {   # version_ge A B: dotted version A is at least B
     local IFS=. i a b
     read -ra a <<< "$1"; read -ra b <<< "$2"
@@ -49,23 +50,18 @@ version_ge() {   # version_ge A B: dotted version A is at least B
     done
     return 0
 }
-floor=$(awk -F'"' '/^min_version/ { for (i = 2; i <= NF; i += 2) v = $i; print v }' "$dotfiles/.mise.toml" 2>/dev/null || true)
-current=$(mise --version 2>/dev/null | grep -Eo '^[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)
-relink="If Homebrew says the link step failed, run: $brew link --overwrite mise
-Then run mise.sh again."
-if "$brew" list --formula mise &>/dev/null; then
-    if [[ -z $current ]] || { [[ -n $floor ]] && ! version_ge "$current" "$floor"; }; then
-        "$brew" upgrade mise || { echo "mise.sh: Homebrew couldn't upgrade mise. $relink" >&2; exit 1; }
-    fi
-elif ! command -v mise &>/dev/null; then
-    "$brew" install mise
+mise=$HOME/.local/bin/mise
+if [[ ! -x $mise ]]; then
+    curl -fsSL https://mise.run | sh || { echo "mise.sh: mise's installer failed. Run mise.sh again." >&2; exit 1; }
 fi
-# An upgrade can leave mise unlinked: the old version is gone and the new
-# one isn't on PATH. Stop here rather than partway through bootstrap.
-hash -r
-mise --version &>/dev/null || { echo "mise.sh: mise doesn't run. $relink" >&2; exit 1; }
+current=$("$mise" --version 2>/dev/null | grep -Eo '^[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)
+[[ -n $current ]] || { echo "mise.sh: $mise doesn't run. Run mise.sh again." >&2; exit 1; }
+floor=$(awk -F'"' '/^min_version/ { for (i = 2; i <= NF; i += 2) v = $i; print v }' "$dotfiles/.mise.toml" 2>/dev/null || true)
+if [[ -n $floor ]] && ! version_ge "$current" "$floor"; then
+    "$mise" self-update --yes
+fi
 
 # 5. Hand off: mise reads .mise.toml and runs .mise/tasks/bootstrap.
 cd "$dotfiles"
-mise trust
-mise bootstrap
+"$mise" trust
+"$mise" bootstrap

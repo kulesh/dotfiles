@@ -225,6 +225,40 @@ EOF
     [ "$output" = "['kulesh/tap'] ['jnsahaj/lumen/lumen']" ]
 }
 
+# mise lives in ~/.local/bin and updates itself (mup: mise self-update). A
+# Mac set up before had it from Homebrew, whose upgrades ran mise's own
+# Homebrew code over its binary, and broke; it moves over once.
+homebrew_mise() {   # Homebrew lists mise among its formulae
+    printf '#!/bin/sh\n[ "$*" = "list --formula mise" ] && exit 0\nexit 1\n' > "$STUBS/brew"
+    chmod +x "$STUBS/brew"
+}
+
+@test "a Homebrew mise moves to mise's own installer, then leaves Homebrew" {
+    homebrew_mise
+    preview
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"would run: sh -c curl -fsSL https://mise.run | sh"*"would run: brew uninstall mise"* ]]
+}
+
+@test "with mise already in ~/.local/bin, only Homebrew's copy goes" {
+    homebrew_mise
+    mkdir -p "$TARGET/.local/bin"
+    printf '#!/bin/sh\nexit 0\n' > "$TARGET/.local/bin/mise"
+    chmod +x "$TARGET/.local/bin/mise"
+    preview
+    [ "$status" -eq 0 ]
+    [[ "$output" != *"mise.run"* ]]
+    [[ "$output" == *"would run: brew uninstall mise"* ]]
+}
+
+@test "without a Homebrew mise there's nothing to move" {
+    printf '#!/bin/sh\nexit 1\n' > "$STUBS/brew"
+    chmod +x "$STUBS/brew"
+    preview
+    [ "$status" -eq 0 ]
+    [[ "$output" != *"mise.run"* && "$output" != *"brew uninstall"* ]]
+}
+
 @test "previews GitHub login over SSH when not authenticated" {
     preview
     [ "$status" -eq 0 ]

@@ -148,7 +148,9 @@ floor=$(awk -F'"' '/^min_version/ { for (i = 2; i <= NF; i += 2) v = $i; print v
 current=$(mise --version 2>/dev/null | cut -d' ' -f1)
 if [[ -n $floor && -n $current ]] && ! is-at-least "$floor" "$current"; then
     echo "mise $current is older than the $floor this config needs; upgrading it first."
-    mise bootstrap packages upgrade brew:mise --yes
+    # A Homebrew mise can't update itself; bootstrap moves it to its own
+    # installer, and mup updates it from then on.
+    mise self-update --yes || echo "mise couldn't update itself; bootstrap moves it to ~/.local/bin."
 fi
 
 # dsync's job is to make the home match the repo, so mise's "files: apply ~?"

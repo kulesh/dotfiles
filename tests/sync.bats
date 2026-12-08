@@ -209,7 +209,7 @@ STUB
     git -C "$WORK/other" push -q
     MISE_STUB_VERSION=2026.10.21 sync
     [ "$status" -eq 0 ]
-    [ "$(calls)" = "mise bootstrap packages upgrade brew:mise --yes"$'\n'"mise bootstrap --yes" ]
+    [ "$(calls)" = "mise self-update --yes"$'\n'"mise bootstrap --yes" ]
 }
 
 # A *.local file stays on the Mac that made it: dsync never offers it.

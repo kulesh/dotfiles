@@ -39,7 +39,7 @@ cd ~/.dotfiles && mise bootstrap
 # Day 2: packages live in ~/.dotfiles/.mise.toml, read only from the repo
 mise -C ~/.dotfiles bootstrap packages use brew:foo
 mise -C ~/.dotfiles bootstrap packages use brew-cask:bar
-mup                               # upgrade all packages and global tools
+mup                               # update mise, then upgrade all packages and global tools
 dsync                             # share this Mac's changes, apply other Macs'
 mise -C ~/.dotfiles run test      # the test suite, each test timed; one stuck past 60s fails
 
@@ -78,7 +78,7 @@ Core tools declared in `[bootstrap.packages]` (.mise.toml):
 
 | Category | Tools |
 |----------|-------|
-| Runtime management | mise |
+| Runtime management | mise (its own installer, `~/.local/bin`; it updates itself, ADR-016) |
 | Search & navigation | fd, ripgrep, fzf, zoxide |
 | Dev environment | neovim, ghostty |
 | Git tooling | git-delta, lazygit, gh |

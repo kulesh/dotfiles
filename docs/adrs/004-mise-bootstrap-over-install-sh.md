@@ -17,7 +17,7 @@ Replace `install.sh` and `brew/Brewfile` with a minimal bootloader (`mise.sh`) p
 mise.sh                     installs what mise can't install itself
   Xcode CLI tools           git, compiler (waits for the GUI installer)
   Homebrew                  mise drives brew but can't install it
-  mise (via brew)           one copy, upgraded by `mup`
+  mise (via brew)           one copy, upgraded by `mup` (since ADR-016: its own installer, `mise self-update`)
   git clone → ~/.dotfiles
   mise trust && mise bootstrap
                               │
