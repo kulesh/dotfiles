@@ -27,8 +27,9 @@ bash <(curl -fsSL .../mise.sh)
 │   1. Xcode CLI tools (waits for dialog)   │
 │   2. Homebrew                             │
 │   3. git clone → ~/.dotfiles              │
-│   4. mise (via brew), at least the floor  │
-│      the checkout's .mise.toml names      │
+│   4. mise (its installer, ~/.local/bin),  │
+│      self-updated to the floor the        │
+│      checkout's .mise.toml names          │
 │   5. mise trust && mise bootstrap         │
 └────────┬──────────────────────────────────┘
          │

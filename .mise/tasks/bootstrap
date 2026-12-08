@@ -13,6 +13,17 @@ source "$dotfiles/include/shared_vars.sh"
 previewing() { [[ $HOME != ${~:-"~$(id -un)"} ]]; }
 run() { if previewing; then echo "would run: $*"; else "$@"; fi; }
 
+# mise lives in ~/.local/bin and updates itself (mup runs mise self-update).
+# A Mac set up before had it from Homebrew, whose upgrades ran mise's own
+# Homebrew code over its binary and broke: it moves over once, the new mise
+# installed, and running, before Homebrew's goes.
+if command -v brew &>/dev/null && brew list --formula mise &>/dev/null; then
+    [[ -x $HOME/.local/bin/mise ]] || run sh -c 'curl -fsSL https://mise.run | sh'
+    previewing || "$HOME/.local/bin/mise" --version >/dev/null
+    run brew uninstall mise
+    hash -r
+fi
+
 # mise resolved [tools] before linking ~/.config/mise, so a fresh Mac
 # installs the global tools from a fresh process now.
 run mise install

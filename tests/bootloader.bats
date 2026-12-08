@@ -1,7 +1,9 @@
 #!/usr/bin/env bats
 # Acceptance tests for mise.sh, the bootloader, on a stand-in Mac: uname,
-# xcode-select, Homebrew (under $HOMEBREW_PREFIX) and mise are stubs that
-# record their calls, in a scratch home that already has the checkout.
+# xcode-select, Homebrew (under $HOMEBREW_PREFIX), curl and mise are stubs
+# that record their calls, in a scratch home that already has the checkout.
+# curl serves mise's installer (https://mise.run), which puts a mise stub in
+# ~/.local/bin, as the real one puts mise there.
 
 load test_helper
 
@@ -18,21 +20,17 @@ setup() {
     mkdir "$HOMEBREW_PREFIX/bin"
     stub uname 'case $1 in -m) echo arm64 ;; *) echo Darwin ;; esac'
     stub xcode-select 'exit 0'
-    # brew list --formula mise succeeds when $BREW_HAS_MISE is set, and
-    # brew upgrade mise fails when $BREW_UPGRADE_FAILS is.
-    # brew install mise puts a mise stub on PATH, as Homebrew would.
     cat > "$HOMEBREW_PREFIX/bin/brew" <<EOF
 #!/bin/sh
 echo "brew \$*" >> "$CALLS"
 echo "\$XDG_CONFIG_HOME" > "$HOME/brew-config-home"
-case "\$*" in
-    shellenv) ;;
-    "upgrade mise") [ -z "\$BREW_UPGRADE_FAILS" ] ;;
-    "list --formula mise") [ -n "\$BREW_HAS_MISE" ] ;;
-    "install mise") printf '#!/bin/sh\necho "mise \$*" >> "$CALLS"\n' > "$STUBS/mise"; chmod +x "$STUBS/mise" ;;
-esac
 EOF
     chmod +x "$HOMEBREW_PREFIX/bin/brew"
+    # mise reports $MISE_STUB_VERSION (default: newer than the floor).
+    printf '#!/bin/sh\necho "mise $*" >> "%s"\n[ "$1" = --version ] && echo "${MISE_STUB_VERSION:-2026.11.1} macos-arm64 (2026-11-04)"\nexit 0\n' "$CALLS" > "$HOME/mise-stub"
+    printf 'mkdir -p "%s/.local/bin"\ncp "%s/mise-stub" "%s/.local/bin/mise"\nchmod +x "%s/.local/bin/mise"\n' "$HOME" "$HOME" "$HOME" "$HOME" > "$HOME/mise-installer"
+    # curl serves the installer; it fails while $MISE_INSTALL_FAILS is set.
+    stub curl "case \"\$*\" in *mise.run*) echo 'curl https://mise.run' >> '$CALLS'; [ -n \"\$MISE_INSTALL_FAILS\" ] && exit 22; cat '$HOME/mise-installer' ;; esac"
 }
 
 stub() {   # stub <command> <shell body>
@@ -40,77 +38,73 @@ stub() {   # stub <command> <shell body>
     chmod +x "$STUBS/$1"
 }
 
-# A mise that reports $MISE_STUB_VERSION (default: newer than the floor).
-mise_stub() { stub mise 'echo "mise $*" >> "$CALLS"; [ "$1" = --version ] && echo "${MISE_STUB_VERSION:-2026.11.1} macos-arm64 (2026-11-04)"; exit 0'; }
+installed_mise() {   # a mise from its installer already in ~/.local/bin
+    sh "$HOME/mise-installer"
+}
 
 bootload() {
     PATH="$STUBS:/usr/bin:/bin" run bash "$DOTFILES_ROOT/mise.sh"
 }
 
-@test "a Mac without mise gets it from Homebrew, then hands off to mise bootstrap" {
+@test "a Mac without mise gets it from mise's own installer, then hands off to mise bootstrap" {
     bootload
     [ "$status" -eq 0 ]
-    grep -qx "brew install mise" "$CALLS"
+    grep -qx "curl https://mise.run" "$CALLS"
+    [ -x "$HOME/.local/bin/mise" ]
     grep -qx "mise bootstrap" "$CALLS"
-}
-
-# An older mise misreads the config (.mise.toml sets min_version), so a
-# Homebrew mise that's already here is brought up to date first.
-@test "a Homebrew mise below the config's floor is upgraded before bootstrap" {
-    mise_stub
-    MISE_STUB_VERSION=2026.10.18 BREW_HAS_MISE=1 bootload
-    [ "$status" -eq 0 ]
-    grep -qx "brew upgrade mise" "$CALLS"
     ! grep -q "brew install mise" "$CALLS" || false
-    [ "$(grep -n 'brew upgrade mise' "$CALLS" | cut -d: -f1)" -lt "$(grep -n 'mise bootstrap' "$CALLS" | cut -d: -f1)" ]
 }
 
-# brew upgrade can hang (Spotlight on a managed Mac), and keeping mise current
-# is mup's job: a re-run leaves a mise that can read the config alone.
-@test "a Homebrew mise that meets the config's floor isn't upgraded" {
-    mise_stub
-    BREW_HAS_MISE=1 bootload
+# An older mise misreads the config (.mise.toml sets min_version), so a mise
+# that's already here is brought up to date first, by its own updater.
+@test "a mise below the config's floor updates itself before bootstrap" {
+    installed_mise
+    MISE_STUB_VERSION=2026.10.18 bootload
     [ "$status" -eq 0 ]
-    ! grep -q "brew upgrade mise" "$CALLS" || false || false
-    grep -qx "mise bootstrap" "$CALLS"
+    grep -qx "mise self-update --yes" "$CALLS"
+    ! grep -q "curl https://mise.run" "$CALLS" || false
+    [ "$(grep -n 'mise self-update' "$CALLS" | cut -d: -f1)" -lt "$(grep -n 'mise bootstrap' "$CALLS" | cut -d: -f1)" ]
 }
 
-@test "a mise installed some other way is left to its own updater" {
-    mise_stub
+# Keeping mise current is mup's job: a re-run leaves a mise that can read
+# the config alone.
+@test "a mise that meets the config's floor isn't updated" {
+    installed_mise
     bootload
     [ "$status" -eq 0 ]
-    ! grep -q "brew install mise\|brew upgrade mise" "$CALLS" || false
+    ! grep -q "self-update" "$CALLS" || false
     grep -qx "mise bootstrap" "$CALLS"
+}
+
+# A Mac set up before had mise from Homebrew; bootstrap removes that one.
+@test "another mise on PATH doesn't stand in: mise.sh installs and runs its own" {
+    stub mise 'echo "path-mise $*" >> "$CALLS"; [ "$1" = --version ] && echo "2026.11.1 macos-arm64"; exit 0'
+    bootload
+    [ "$status" -eq 0 ]
+    grep -qx "curl https://mise.run" "$CALLS"
+    grep -qx "mise bootstrap" "$CALLS"
+    ! grep -q "path-mise bootstrap" "$CALLS" || false
 }
 
 # Homebrew reads tap trust from $XDG_CONFIG_HOME/homebrew/trust.json, which
 # the shell sets (.zshenv); mise.sh runs in bash, before anything is linked.
 @test "Homebrew in mise.sh reads the same trust file as the shell" {
-    mise_stub
-    BREW_HAS_MISE=1 bootload
+    installed_mise
+    bootload
     [ "$status" -eq 0 ]
     [ "$(cat "$HOME/brew-config-home")" = "$HOME/.config" ]
 }
 
-@test "a failed upgrade stops before bootstrap and says how to fix the link" {
-    mise_stub
-    MISE_STUB_VERSION=2026.10.18 BREW_HAS_MISE=1 BREW_UPGRADE_FAILS=1 bootload
+@test "an installer that fails stops before bootstrap and says so" {
+    MISE_INSTALL_FAILS=1 bootload
     [ "$status" -ne 0 ]
-    [[ "$output" == *"brew link --overwrite mise"* ]]
-    ! grep -q "mise bootstrap" "$CALLS" || false
-}
-
-@test "a mise that doesn't run stops before bootstrap and says how to fix the link" {
-    stub mise 'echo "mise $*" >> "$CALLS"; [ "$1" != --version ]'
-    BREW_HAS_MISE=1 bootload
-    [ "$status" -ne 0 ]
-    [[ "$output" == *"brew link --overwrite mise"* ]]
+    [[ "$output" == *"installer"* ]]
     ! grep -q "mise bootstrap" "$CALLS" || false
 }
 
 # xcode-select --install fails while an install it started is still pending.
 @test "re-running while the Xcode tools install is pending waits for it instead of stopping" {
-    mise_stub
+    installed_mise
     stub xcode-select '
 case $1 in
     -p) [ -e "$HOME/xcode-done" ] ;;

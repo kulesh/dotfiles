@@ -64,7 +64,6 @@ min_version = { soft = "2026.10.22" }
 "brew:gh" = "latest"
 
 # Runtime management
-"brew:mise" = "latest"
 
 # File manager
 "brew:yazi" = "latest"
