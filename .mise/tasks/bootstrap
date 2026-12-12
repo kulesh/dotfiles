@@ -51,18 +51,24 @@ elif ! gh api user/keys --jq length &>/dev/null || ! gh api user/ssh_signing_key
     run gh auth refresh --hostname github.com --scopes $scopes
 fi
 
-# GitHub's host keys, exactly as GitHub publishes them, in a file of their
-# own: ~/.ssh/config checks github.com against it alone (StrictHostKeyChecking
-# yes), so nothing is trusted on first use and rotated keys leave with the
-# next run. A failed fetch leaves the file as it was.
+# GitHub's host keys, exactly as GitHub publishes them: ~/.ssh/config checks
+# github.com against them alone (StrictHostKeyChecking yes), so nothing is
+# trusted on first use. The file is linked from the checkout (.mise.toml),
+# so writing it updates the repo, and dsync shares a rotation with the
+# other Macs. Only lines that are keys are written: a failed or garbled
+# fetch leaves the file as it was. A preview writes nothing, as the link
+# points into the checkout.
 github_host_keys() {
     local keys file=$HOME/.ssh/known_hosts.d/github
-    keys=$(gh api meta --jq '.ssh_keys[]' 2>/dev/null) && [[ -n $keys ]] || {
+    local -a lines valid
+    keys=$(gh api meta --jq '.ssh_keys[]' 2>/dev/null) || keys=
+    lines=(${(f)keys})
+    valid=(${(M)lines:#(ssh-|ecdsa-)*\ *})
+    if (( ! $#lines || $#valid != $#lines )); then
         echo "Couldn't read GitHub's host keys; $file stays as it was"
         return 0
-    }
-    local -a lines=(${(f)keys})
-    mkdir -p "${file:h}"
+    fi
+    if previewing; then echo "would write $#lines host keys for github.com to $file"; return 0; fi
     print -rl -- ${lines/#/github.com } > "$file"
 }
 

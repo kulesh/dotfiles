@@ -127,6 +127,10 @@ dotfile_groups = ["bin", "claude", "dev", "ghostty", "git", "homebrew", "mise", 
 # would put those lines in the repo or overwrite them on the next run.
 [dotfiles]
 "~/.ssh/config/dotfiles" = { source = "ssh/.ssh/config", template = "tera" }
+# GitHub's published host keys, the only ones ssh accepts for github.com
+# (ADR-015). Linked with the config, so ssh never requires a file bootstrap
+# hasn't written yet; bootstrap refreshes it through the link.
+"~/.ssh/known_hosts.d/github" = "ssh/.ssh/known_hosts.d/github"
 
 # One link for the whole directory, so lazy-lock.json and other files nvim
 # writes land in the repo.
@@ -143,7 +147,10 @@ root = "nvim"
 #    ~/.config/git/ignore where Claude Code did, keeping either aside if it
 #    held anything more; and for Pi's ~/.pi/agent/settings.json, which Pi
 #    writes on its first run, kept aside to compare.
-# 3. Create ~/.ssh, private, for the config block below and for keys.
+# 3. Remove the host key file bootstrap wrote at ~/.ssh/known_hosts.d/github
+#    before the keys came with the checkout: GitHub's published keys, which
+#    the link replaces.
+# 4. Create ~/.ssh, private, for the config block below and for keys.
 # (Moving Macs off GNU Stow, and Claude Code's state out of the checkout,
 # happened here until every Mac had done it; see ADR-010.)
 [bootstrap.hooks.pre-dotfiles]
@@ -196,6 +203,10 @@ pi=$HOME/.pi/agent/settings.json
 if [ -f "$pi" ] && [ ! -L "$pi" ]; then
     mv "$pi" "$pi.before-dotfiles"
     echo "~/.pi/agent/settings.json, Pi's own, is now settings.json.before-dotfiles; the repo's applies. Move anything you want from it into pi/.pi/agent/settings.json."
+fi
+hostkeys=$HOME/.ssh/known_hosts.d/github
+if [ -f "$hostkeys" ] && [ ! -L "$hostkeys" ]; then
+    rm "$hostkeys"
 fi
 mkdir -p "$HOME/.ssh"
 chmod 700 "$HOME/.ssh"
