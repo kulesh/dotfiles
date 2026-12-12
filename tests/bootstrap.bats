@@ -317,30 +317,54 @@ github_meta_stub() {   # github_meta_stub <host key lines, or "fail">
     chmod +x "$STUBS/gh"
 }
 
-@test "GitHub's host keys are exactly what GitHub publishes, in a file of their own" {
-    mkdir -p -m 700 "$TARGET/.ssh"
-    echo "example.com ssh-rsa KEEP" > "$TARGET/.ssh/known_hosts"
-    github_meta_stub "'ssh-ed25519 AAAAED' 'ecdsa-sha2-nistp256 AAAAEC'"
+# ssh checks github.com against ~/.ssh/known_hosts.d/github alone, strictly.
+# The file comes with the checkout, linked in the same step as the ssh
+# config, so ssh never requires a file bootstrap hasn't written yet (Stryker
+# couldn't pull, so never got to bootstrap). The keys are GitHub's published
+# ones; bootstrap refreshes them through the link, and dsync shares a
+# rotation.
+@test "GitHub's host keys come with the checkout, linked where ssh checks them" {
     preview
     [ "$status" -eq 0 ]
-    [ "$(cat "$TARGET/.ssh/known_hosts.d/github")" = "github.com ssh-ed25519 AAAAED
-github.com ecdsa-sha2-nistp256 AAAAEC" ]
-    [ "$(cat "$TARGET/.ssh/known_hosts")" = "example.com ssh-rsa KEEP" ]
-    github_meta_stub "'ssh-ed25519 AAAAROTATED'"
-    preview
-    [ "$(cat "$TARGET/.ssh/known_hosts.d/github")" = "github.com ssh-ed25519 AAAAROTATED" ]
+    [ -L "$TARGET/.ssh/known_hosts.d/github" ]
+    [ "$(readlink -f "$TARGET/.ssh/known_hosts.d/github")" = "$(readlink -f "$DOTFILES_ROOT/ssh/.ssh/known_hosts.d/github")" ]
+    run ssh-keygen -lf "$TARGET/.ssh/known_hosts.d/github"
+    [[ "$output" == *"SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU github.com (ED25519)"* ]]
+    [[ "$output" == *"SHA256:p2QAMXNIC1TJYWeIOttrVc98/R1BUFWu3/LiyKgUfQM github.com (ECDSA)"* ]]
+    [[ "$output" == *"SHA256:uNiVztksCsDhcc0u9e8BujQXVUpKZIDTMczCvj3tD2s github.com (RSA)"* ]]
     local block=$(sed -n '/^Host github.com/,/^Host /p' "$TARGET/.ssh/config")
     [[ "$block" == *"UserKnownHostsFile ~/.ssh/known_hosts.d/github"* ]]
     [[ "$block" == *"StrictHostKeyChecking yes"* ]]
 }
 
-@test "a failed host key fetch leaves the recorded keys as they were" {
-    github_meta_stub "'ssh-ed25519 AAAAED'"
+# Bootstrap wrote a real file there before the keys came with the checkout.
+@test "a host key file bootstrap wrote before gives way to the link" {
+    mkdir -p -m 700 "$TARGET/.ssh/known_hosts.d"
+    echo "github.com ssh-ed25519 AAAAOLD" > "$TARGET/.ssh/known_hosts.d/github"
     preview
+    [ "$status" -eq 0 ]
+    [ -L "$TARGET/.ssh/known_hosts.d/github" ]
+}
+
+# The link points into the checkout: a preview says what it would write, and
+# only lines that are keys are ever written.
+@test "a preview names the host keys it would record and writes none" {
+    local before=$(cat "$DOTFILES_ROOT/ssh/.ssh/known_hosts.d/github")
+    github_meta_stub "'ssh-ed25519 AAAAED' 'ecdsa-sha2-nistp256 AAAAEC'"
+    preview
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"would write 2 host keys for github.com"* ]]
+    [ "$(cat "$DOTFILES_ROOT/ssh/.ssh/known_hosts.d/github")" = "$before" ]
+}
+
+@test "a failed or garbled host key fetch leaves the recorded keys as they were" {
     github_meta_stub fail
     preview
     [ "$status" -eq 0 ]
-    [ "$(cat "$TARGET/.ssh/known_hosts.d/github")" = "github.com ssh-ed25519 AAAAED" ]
+    [[ "$output" == *"Couldn't read GitHub's host keys"* ]]
+    github_meta_stub "'gh api meta' 'not a key'"
+    preview
+    [[ "$output" == *"Couldn't read GitHub's host keys"* ]]
 }
 
 @test "a failed signing key fetch is reported, and bootstrap carries on" {

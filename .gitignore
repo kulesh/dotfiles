@@ -6,6 +6,7 @@
 
 ssh/.ssh/*
 !ssh/.ssh/config
+!ssh/.ssh/known_hosts.d/
 
 .DS_Store
 
