@@ -18,3 +18,8 @@ npm = "latest"
 # model API names the keys it uses in its own .mise.toml:
 #   [env]
 #   ANTHROPIC_API_KEY = "{{ exec(command='secret get ANTHROPIC_API_KEY') }}"
+
+[env]
+# Gems that build against OpenSSL (openssl, in a Rails app) can't find
+# Homebrew's: it's keg-only, outside the default search paths.
+BUNDLE_BUILD__OPENSSL = "--with-openssl-dir=/opt/homebrew/opt/openssl@3"

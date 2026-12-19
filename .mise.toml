@@ -97,6 +97,8 @@ min_version = { soft = "2026.10.22" }
 # Languages (system-level, used outside mise-managed projects)
 "brew:node" = "latest"
 "brew:ruby" = "latest"
+# Keg-only; gems that build against OpenSSL find it through ~/dev/.mise.toml.
+"brew:openssl@3" = "latest"
 
 # Casks (macOS GUI apps)
 "brew-cask:ghostty" = { os = "macos" }

@@ -176,6 +176,19 @@ STUB
     [[ "$output" != *"FROM_DOTENV"* && "$output" != *"/tmp/evil"* ]]
 }
 
+# Gems that build against OpenSSL (openssl, for one, in a Rails app) can't
+# find Homebrew's: it's keg-only. Every project under ~/dev tells Bundler
+# where it is, and every Mac has it.
+@test "Ruby gems that build against OpenSSL find Homebrew's, in every project" {
+    preview
+    mkdir -p "$TARGET/dev/kulesh/app"
+    : > "$TARGET/dev/kulesh/app/.mise.toml"
+    run sh -c 'cd "$1" && HOME="$2" MISE_CONFIG_DIR="$2/.config/mise" MISE_TRUSTED_CONFIG_PATHS="$2/dev" MISE_STATE_DIR="$2/.state" MISE_DATA_DIR="$2/.data" MISE_CACHE_DIR="$2/.cache" MISE_OFFLINE=1 mise env' _ "$TARGET/dev/kulesh/app" "$TARGET"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"BUNDLE_BUILD__OPENSSL='--with-openssl-dir=/opt/homebrew/opt/openssl@3'"* ]]
+    grep -q '^"brew:openssl@3"' "$DOTFILES_ROOT/.mise.toml"
+}
+
 @test "reports a secret a project names that this Mac's Keychain lacks" {
     export KC_STORE=$(scratch)
     export PATH="$DOTFILES_ROOT/tests/fixtures:$PATH"
