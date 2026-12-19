@@ -137,5 +137,6 @@
     "~/.cache/*",
     "/tmp/*"
   ],
-  "defaultMode": "plan"
+  "defaultMode": "plan",
+  "tui": "fullscreen"
 }
