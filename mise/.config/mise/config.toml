@@ -4,6 +4,7 @@
 # at the repo root, because it has to be readable before this file is linked.
 
 [tools]
+"github:anthropics/anthropic-cli" = "latest"
 uv = "latest"
 
 # Commands for every shell with mise activated. Tasks run from / so the
