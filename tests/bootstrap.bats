@@ -106,12 +106,6 @@ mode() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
     [[ "$output" == *"would run: mise install"* ]]
 }
 
-@test "never records trust; ~/dev is trusted by path instead" {
-    preview
-    [ "$status" -eq 0 ]
-    [[ "$output" != *"mise trust"* ]]
-}
-
 @test "a failed org lookup leaves the trust list as it was" {
     cat > "$STUBS/gh" <<'STUB'
 #!/bin/sh
@@ -132,7 +126,9 @@ STUB
 }
 
 # A cloned repo's mise config can run commands, so only repos you or your
-# GitHub orgs own load without asking; anyone else's clone asks first.
+# GitHub orgs own load without asking; anyone else's clone asks first. mise
+# reads the state bootstrap left where a Mac keeps it (as the preview does):
+# the shared ~/dev/.mise.toml, a link, is trusted by a record there.
 @test "your own and your orgs' projects load without a trust prompt; other owners' and other places ask" {
     cat > "$STUBS/gh" <<'STUB'
 #!/bin/sh
@@ -152,7 +148,7 @@ STUB
     printf '[env]\nELSEWHERE = "loaded"\n' > "$TARGET/elsewhere/.mise.toml"
     in_target() {
         ( cd "$1" && HOME="$TARGET" MISE_CONFIG_DIR="$TARGET/.config/mise" \
-          MISE_STATE_DIR="$TARGET/.state" MISE_DATA_DIR="$TARGET/.data" MISE_CACHE_DIR="$TARGET/.cache" \
+          MISE_STATE_DIR="$TARGET/.local/state/mise" MISE_DATA_DIR="$TARGET/.data" MISE_CACHE_DIR="$TARGET/.cache" \
           MISE_OFFLINE=1 MISE_VERSION_CHECK=0 mise env 2>&1 )
     }
     run in_target "$TARGET/dev/kulesh/app"

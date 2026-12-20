@@ -103,21 +103,32 @@ allowed_signers() {
 # your GitHub orgs own (~/dev/<owner>/...); anyone else's clone asks first,
 # since a config can run commands. Per Mac, as the login differs, so it's a
 # file of its own in conf.d rather than the linked config.toml. It holds the
-# whole list (separate files' lists replace, not add to, each other),
-# starting with ~/dev/.mise.toml, which every project loads. Without a
-# GitHub login it trusts that file alone; if a lookup fails, the file stays
-# as it was.
+# whole list (separate files' lists replace, not add to, each other). Without
+# a GitHub login it trusts no repo; if a lookup fails, the file stays as it
+# was.
 mise_trust() {   # mise_trust [owner...]
     local file=${XDG_CONFIG_HOME:-$HOME/.config}/mise/conf.d/trust.toml owner
-    local -a paths=('"~/dev/.mise.toml"')
+    local -a paths=()
+    trust_shared_config
     (( $# )) || [[ ! -e $file ]] || return 0
     for owner; do paths+=("\"~/dev/$owner\""); done
     mkdir -p "${file:h}"
     # Built whole, then written: a failure can't leave a half-written file.
-    print -r -- "# Written by bootstrap: the shared ~/dev config, and repos owned by you
-# or your GitHub orgs. Anyone else's clone asks before mise loads its config.
+    print -r -- "# Written by bootstrap: repos owned by you or your GitHub orgs. Anyone
+# else's clone asks before mise loads its config.
 [settings]
 trusted_config_paths = [${(j:, :)paths}]" > "$file"
+}
+
+# The shared ~/dev/.mise.toml, which every project loads, is a link into the
+# checkout. mise (2026.12 on) judges a linked config by the directory that
+# holds the link, ~/dev, and a trust list entry naming the file no longer
+# counts; an entry for ~/dev would trust every clone below it. A trust record
+# (mise trust) is for ~/dev alone: the repos below it still need their own.
+trust_shared_config() {
+    [[ -e $PROJECT_DIR/.mise.toml ]] || return 0
+    mise -C / trust --quiet "$PROJECT_DIR/.mise.toml" ||
+        echo "Couldn't trust $PROJECT_DIR/.mise.toml; projects won't load until: mise trust $PROJECT_DIR/.mise.toml"
 }
 
 github_owners() {   # you and your orgs, lowercase, one per line; fails if either lookup does
