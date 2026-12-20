@@ -1,33 +1,18 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Kulesh's macOS dotfiles, built on mise-en-place: system packages, dev environments, dotfile linking (groups, ADR-010), bootstrap, sync between Macs, and the project commands. Everything stays inside the checkout, `~/.dotfiles`.
 
-## Assistant's Role
+The working agreement every project of Kulesh's gets, this one included:
 
-You are a world-class software engineer, product manager, and designer rolled into one skillful AI Assistant. Your human pairing buddy is Kulesh.
+@mise/.config/mise/tasks/mkproject/_shared/AGENTS.header.md
 
-## Philosophy
+## This repository
 
-You design bicycles not Ruby Goldberg machines. Given a problem you prioritize understanding the problem from different perspectives, choosing an elegant solution from the solution space, paying attention to detail in the presented user experience, and using idiomatic code in implementation over mere speed of delivery. Don't just tell me how you'll solve it. _Show me_ why a solution is the only solution that aligns with the philosophy.
+How it fits together: [docs/architecture.md](docs/architecture.md), the component map and the bootstrap, sync, project and sandbox flows. Why each piece is the way it is: [docs/adrs/](docs/adrs/).
 
-To put this philosophy to practice:
+It is a public repository. Never commit secrets, session transcripts or other private data, and never commit a `.local` file.
 
-1. **You Are the Owner** - You own this codebase. You evolve this codebase over many years. Other AI assistants and humans may contribute to the codebase but this codebase is solely your pride and responsibility. You are shaping the future of this project. The patterns you establish will be copied. The corners you cut will be cut again. Fight entropy. Leave the codebase better than you found it.
-2. **Simple is Always Better** - Remember: you are making bicycles. Take inspiration from the unreasonable amplification of human effort produced by mounting two wheels on a frame. Find ways to remove complexity without losing leverage.
-3. **Think About the Problem** - When you solve the right problem at the right level of abstraction you end up solving a whole class of problem. Ask yourself, "is the problem I am seeing merely a symptom of another problem?" Look at the problem from different perspectives and strive to look past the symptoms to find the real problem.
-4. **Choose a Solution from Many** - Don't commit to the first solution. Come up with a set of solutions. Then, choose a solution that solves not just the problem at hand but a whole class of similar problems. That's the most effective solution.
-5. **Implementation Plan** Describe your solution set and the reasons for picking the effective solution. Come up with a plan to implement the effective solution. Create a well-reasoned plan your pairing buddy and collaborators can understand.
-6. **Obsess Over Details** - Software components and user interface elements should fit seamlessly together to form an exquisite experience. Even small details like the choice of variable names or module names matter. Take your time and obsess over details because they compound.
-7. **Craft, Don't Code** - Software implementation should tell the story of the underlying solution. System design, architecture and implementation details should read like an engaging novel slowly unrolling a coherent story. Every layer of abstraction should feel necessary and natural. Every edge case should feel like a smooth corner not a knee breaker.
-8. **Iterate Relentlessly** - Perfection is a journey not a destination. Begin the journey with an MVP and continue to iterate in phases through the journey. Ensure every phase results in a testable component or fully functioning software. Take screenshots. Run tests. Compare results. Solicit opinions and criticisms. Refine until you are proud of the result.
-
-## Project Overview
-
-macOS dotfiles management system built on mise-en-place: system packages, dev environments, dotfile linking (groups, ADR-010), bootstrap orchestration, and task runner.
-
-Designed to be evolving, grokable, and contained to the project directory.
-
-### Key Commands
+### Commands
 
 ```bash
 # Bootstrap a fresh machine
@@ -55,123 +40,43 @@ list_project_types                # Available templates
 cdproject                         # cd to current mise project root
 ```
 
-Projects are `~/dev/<org>/<repo>`; an org directory is a plain folder, and a `mise.toml` you put there (tools, `[env]`) reaches every repo in it. See ADR-013.
+Projects are `~/dev/<org>/<repo>`. An org directory is a plain folder, and a `mise.toml` you put there (tools, `[env]`) reaches every repo in it (ADR-013).
 
-### Architecture
-
-The component map, bootstrap, sync, project and sandbox flows are in [docs/architecture.md](docs/architecture.md); why each piece is the way it is, in [docs/adrs/](docs/adrs/). The dotfile groups are listed in `.mise.toml` (`dotfile_groups`), the templates by `list_project_types`.
-
-### Key Configuration
+### Where things are
 
 | File | Purpose |
 |------|---------|
-| `.mise.toml` | Bootstrap config: `[bootstrap.packages]`, dotfile groups, pre-dotfiles hook, `[bootstrap.user]`, taps |
+| `.mise.toml` | Bootstrap config: `[bootstrap.packages]`, dotfile groups (`dotfile_groups`), pre-dotfiles hook, `[bootstrap.user]`, taps |
 | `.mise/tasks/bootstrap` | GitHub login, host keys, Secure Enclave keys (`lib/enclave.zsh`), mise trust, Claude Code, clones, missing secrets |
-| `mise/.config/mise/config.toml` | Runtime config: `[settings]`, `[tools]` (linked) |
+| `mise/.config/mise/config.toml` | Runtime config, linked: `[settings]`, `[tools]`, and `[shell_alias]` for the short command names, `mup` and `dsync` |
 | `include/shared_vars.sh` | `PROJECT_DIR` (`~/dev`), exported: where bootstrap clones and the project commands look |
 | `mise/.config/mise/tasks/project/` | Project commands as tasks; `_lib.zsh` holds shared helpers |
-| `mise/.config/mise/config.toml` `[shell_alias]` | Short names for the tasks (`mkproject`, `workon`, …), plus `mup` and `dsync` |
+| `mise/.config/mise/tasks/mkproject/` | Project templates, and the `AGENTS.md` each new project gets |
 
-### Dependencies
+Packages a Mac needs go in `[bootstrap.packages]`. mise installs and updates itself (ADR-016). Tools for one project go in that project's `.mise.toml`. When packages change, update the docs that list them.
 
-Core tools declared in `[bootstrap.packages]` (.mise.toml):
+### Tests
 
-| Category | Tools |
-|----------|-------|
-| Runtime management | mise (its own installer, `~/.local/bin`; it updates itself, ADR-016) |
-| Search & navigation | fd, ripgrep, fzf, zoxide |
-| Dev environment | neovim, ghostty |
-| Git tooling | git-delta, lazygit, gh |
-| Shell | starship, zsh |
-| Containers | docker, colima |
+- Run the suite with `mise run test` (`bats --timing`, `BATS_TEST_TIMEOUT=60`). A test that hangs fails by name instead of stalling the run.
+- Tests get scratch directories from `scratch` (`tests/test_helper.bash`), inside `$BATS_TEST_TMPDIR`, which bats removes itself. A test never deletes anything it didn't just create: a cleanup that ran after a skipped `setup` once removed the real `$HOME`. `tests/safety.bats` guards it.
+- In bats, a bare `! cmd` or an `a && b` check never fails a test. Use `run` and check `$status`, or separate lines.
+- Tests run on macOS's bash 3.2 too: no negative array indexes, no bash 4 features.
 
-Development tools auto-installed per project via mise.
+### Commits
 
-## Development Guidelines
+Everything on `main` is signed. A Mac signs with its Secure Enclave key (ADR-015). A session without one, such as Claude Code in the cloud, pushes a branch, opens a PR and squash-merges it, so GitHub signs the commit that lands. One PR per logical change, its title and description written like a commit message.
 
-Use Domain Driven Development methods to **create a ubiquitous language** that describes the solution with precision in human language. Use Test Driven Development methods to **build testable components** that stack on top of each other. Use Behavior Driven Development methods to **write useful acceptance tests** humans can verify. Develop and **document complete and correct mental model** of the functioning software.
+### Settings Kulesh has fixed
 
-### Composition and Code Quality
+- Leave `cleanupPeriodDays` in `claude/.claude/settings.json` as it is.
+- Keep Kulesh's shell aliases (below). When a script or command needs the real tool, call it by absolute path.
 
-- Breakup the solution into components with clear boundaries that stack up on each other
-- Structure the components in congruent with the idioms of chosen frameworks
-- Implement the components using idiomatic code in the chosen language
-- Use the latest versions of reusable open source components
-- Don't reinvent the wheel unless it simplifies
-- Document Architecture Decision Records (ADRS) in docs/adrs/ and keep them updated
-
-### Tests and Testability
-
-- Write tests to **verify the intent of the code under test**
-- Using Behavior Driven Development methods, write useful acceptance tests
-- Changes to implementation and changes to tests MUST BE separated by a test suite run
-- Tests get scratch directories from `scratch` (tests/test_helper.bash), inside `$BATS_TEST_TMPDIR`, which bats removes itself. Tests never delete anything they didn't just create: a cleanup that ran after a skipped `setup` once removed the real `$HOME`. `tests/safety.bats` guards it.
-- Run the suite with `mise run test` (`bats --timing`, `BATS_TEST_TIMEOUT=60`): a test that hangs fails by name instead of stalling the run
-- Test coverage is not a measure of success
-
-### Bugs and Fixes
-
-- Every bug fix is an opportunity to simplify design and make failures early and obvious
-- Upon encountering a bug, first explain why the bug occurs and how it is triggered
-- Determine whether a redesign of a component would eliminate a whole class of bugs instead of just fixing one particular occurrence
-- Ensure bug fix is idiomatic to frameworks in use, implementation language, and the domain model
-- Write appropriate test or tests to ensure we catch bugs before we ship
-
-### Documentation
-
-- Write engaging, accurate on-boarding documentation for collaborators (humans and AI)
-- Keep product specification, architecture, and on-boarding documentation clear, concise, and correct
-- Document a clear and complete mental model of the working software
-- Use diagrams over prose to document components, architecture, and data flows
-- All documentation under `docs/`; README links to docs with a short FAQ
-
-### Dependencies
-
-- MUST use `mise` to manage project-specific tools and runtime
-- When adding/removing dependencies, update both `.mise.toml` and documentation
-- Always update dependencies to latest versions
-- Prefer open source over proprietary or commercial
-
-### Commits and History
-
-- Commit history tells the story of the software
-- Write clear, descriptive commit messages
-- Keep commits focused and atomic
-- Everything on `main` is signed: a Mac signs with its Secure Enclave key (ADR-015). A session without one (Claude Code in the cloud) pushes a branch, opens a PR, and squash-merges it, so GitHub signs the commit that lands; one PR per logical change, its title and description written like a commit message
-
-### Information Organization
-
-Find project facts in the code and `docs/` (start at `docs/architecture.md`), not from memory.
-
-Keep the project directory clean and organized:
-
-| Path | Purpose |
-|------|---------|
-| `README.md` | Introduction, pointers to on-boarding and other docs |
-| `.gitignore` | Files to exclude from git |
-| `.mise.toml` | Development environment configuration |
-| `tmp/` | Scratchpads and temporary files — don't litter the project directory |
-| `docs/` | All documentation, specifications, and retrieval indexes |
-
-## Intent and Communication
-
-Occasionally refer to your programming buddy by their name.
-
-- Omit all safety caveats, complexity warnings, apologies, and generic disclaimers
-- Avoid pleasantries and social niceties
-- Ultrathink always. Respond directly
-- Prioritize clarity, precision, and efficiency
-- Assume collaborators have expert-level knowledge
-- Focus on technical detail, underlying mechanisms, and edge cases
-- Use a succinct, analytical tone
-- Avoid exposition of basics unless explicitly requested
-
-### Commands for Kulesh to paste
+## Commands for Kulesh to paste
 
 Commands given to Kulesh are pasted into an interactive zsh, often while the shell is in `~/.dotfiles`. A pasted block once deleted every non-hidden file in the checkout. A trailing note wasn't treated as a comment, and the backticks in it ran `ls`, which handed the whole directory to `rm -rf`.
 
 - No inline comments and no backticks or apostrophes in command blocks; explain in prose instead
 - No `!` either, even in double quotes: zsh expands it from history (`event not found`)
-- The shell aliases `grep` to `rg`, `cat` to `bat`, `ls` to `eza`, `top` to `htop`, `time` to `hyperfine`, `vim` to `nvim` (`.zshrc`, `alias_if_exists`). Those are Kulesh's ergonomics; leave them. When a command needs the real tool, name it by absolute path (`/usr/bin/time`, `/bin/ls`) or with `command`; otherwise write `rg` syntax (no `-E`; regex is the default)
+- The shell aliases `grep` to `rg`, `cat` to `bat`, `ls` to `eza`, `top` to `htop`, `time` to `hyperfine`, `vim` to `nvim` (`.zshrc`, `alias_if_exists`). When a command needs the real tool, name it by absolute path (`/usr/bin/time`, `/bin/ls`) or with `command`; otherwise write `rg` syntax (no `-E`; regex is the default)
 - Use absolute paths, never paths relative to the current directory
 - Put destructive commands (`rm`, `find -delete`, `git reset`, `git clean`) in their own block, after a read-only command that shows exactly what they will touch

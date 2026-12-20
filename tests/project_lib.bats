@@ -116,9 +116,20 @@ lib() {   # run a helper from _lib.zsh: lib <function> [args...]
         [ "$status" -eq 0 ]
         [ -f "$tmp/AGENTS.md" ]
         [ ! -e "$tmp/CLAUDE.md" ]
-        grep -q "Assistant's Role" "$tmp/AGENTS.md"
+        grep -q "^## How we work" "$tmp/AGENTS.md"
         [ -z "$(grep '<project-name>' "$tmp/AGENTS.md")" ]
     done
+}
+
+# This repo's CLAUDE.md imports the shared header rather than keeping a copy
+# of it: the copy had drifted from the header before.
+@test "the repo's CLAUDE.md imports the working agreement every project gets" {
+    local root=$BATS_TEST_DIRNAME/..
+    local import=$(grep '^@' "$root/CLAUDE.md")
+    [ "$import" = "@mise/.config/mise/tasks/mkproject/_shared/AGENTS.header.md" ]
+    [ -f "$root/${import#@}" ]
+    run grep -q "^## How we work" "$root/CLAUDE.md"
+    [ "$status" -ne 0 ]
 }
 
 @test "write_agent_docs: every project tells its agents keys come from the Keychain, not .env" {
