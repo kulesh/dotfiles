@@ -251,3 +251,5 @@ The full list is `[bootstrap.packages]` in `.mise.toml`. Highlights:
 **A command misbehaves inside the sandbox.** It may be writing somewhere the profile protects; see [What's Restricted](#whats-restricted), and run it from an unsandboxed shell (`cd` out of the project and back without the marker, or a new terminal elsewhere).
 
 **Why doesn't Claude Code ask before running commands?** Sessions start in auto mode: a classifier approves routine work and stops what's risky, while deny rules and Claude's own sandbox still hold. Press shift-tab for plan mode when a session should propose first. See [ADR-017](docs/adrs/017-agents-run-on-their-own.md).
+
+**How do I get an explainer or architecture diagram as a page?** Ask for one. The `visual-explainer` skill (`claude/.claude/skills/`) makes it a single HTML page designed like a book, with figures, simulations and a pastel palette, without the brief typed out each time.

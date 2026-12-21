@@ -62,3 +62,14 @@ print(json.dumps(v))' "$settings" "$1"
     [ "$status" -eq 0 ]
     [[ "$output" != *'*'* ]]
 }
+
+# Claude Code finds a skill by the name and description in its SKILL.md.
+@test "every skill names itself after its directory and says when to use it" {
+    for skill in "$DOTFILES_ROOT"/claude/.claude/skills/*/; do
+        name=$(basename "$skill")
+        head -1 "$skill/SKILL.md" | grep -qx -- '---'
+        grep -qx "name: $name" "$skill/SKILL.md"
+        grep -q '^description: .*[Uu]se ' "$skill/SKILL.md"
+    done
+    [ -f "$DOTFILES_ROOT/claude/.claude/skills/visual-explainer/SKILL.md" ]
+}
