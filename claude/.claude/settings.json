@@ -69,16 +69,6 @@
       "Write(**/.git/hooks/**)",
       "Edit(**/.git/config)",
       "Write(**/.git/config)"
-    ],
-    "ask": [
-      "Bash(rm:*)",
-      "Bash(chmod:*)",
-      "Bash(kill:*)",
-      "Bash(truncate:*)",
-      "Bash(git reset --hard:*)",
-      "Bash(curl:*)",
-      "Bash(wget:*)",
-      "WebFetch(domain:*)"
     ]
   },
   "model": "fable[1m]",
@@ -124,7 +114,16 @@
     "excludedCommands": [
       "git",
       "docker"
-    ]
+    ],
+    "filesystem": {
+      "allowWrite": [
+        "~/.cache",
+        "~/.npm",
+        "~/.bun/install/cache",
+        "~/.cargo/registry",
+        "~/.cargo/git"
+      ]
+    }
   },
   "effortLevel": "high",
   "companyAnnouncements": [
@@ -132,11 +131,11 @@
   ],
   "skipDangerousModePermissionPrompt": true,
   "additionalDirectories": [
-    "~/dev/*",
-    "~/.local/*",
-    "~/.cache/*",
-    "/tmp/*"
+    "~/dev",
+    "~/.local",
+    "~/.cache",
+    "/tmp"
   ],
-  "defaultMode": "plan",
+  "defaultMode": "auto",
   "tui": "fullscreen"
 }
