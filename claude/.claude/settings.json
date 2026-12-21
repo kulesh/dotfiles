@@ -121,8 +121,8 @@
       ]
     },
     "excludedCommands": [
-      "git",
-      "docker"
+      "git *",
+      "docker *"
     ],
     "filesystem": {
       "allowWrite": [

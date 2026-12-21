@@ -24,6 +24,19 @@ print(json.dumps(v))' "$settings" "$1"
     [ -z "$loose" ]
 }
 
+# An entry without a wildcard matches only the bare command: "git" left every
+# git push inside the sandbox, where ~/.ssh and ssh-agent are hidden, so
+# GitHub was offered no key. git and docker run outside it, with arguments.
+@test "git and docker leave the sandbox with their arguments, so pushes reach ssh-agent" {
+    run setting sandbox.excludedCommands
+    [[ "$output" == *'"git *"'* ]]
+    [[ "$output" == *'"docker *"'* ]]
+    local loose=$(python3 -I -c 'import json, sys
+for c in json.load(open(sys.argv[1]))["sandbox"].get("excludedCommands", []):
+    if not c.endswith((" *", ":*")): print(c)' "$settings")
+    [ -z "$loose" ]
+}
+
 @test "git isn't allowed wholesale: git -c and git config would run anything" {
     run rules allow
     [[ "$output" != *"Bash(git:*)"* ]]
