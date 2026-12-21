@@ -57,6 +57,19 @@ print(json.dumps(v))' "$settings" "$1"
     done
 }
 
+# A sandboxed command can send what it reads to any host it reaches. Package
+# registries are where builds download from; GitHub, where this Mac is logged
+# in, stays out (git itself runs outside the sandbox).
+@test "the sandbox reaches the template stacks' package registries, not GitHub" {
+    run setting sandbox.network.allowedDomains
+    for host in rubygems.org index.rubygems.org registry.npmjs.org pypi.org \
+        files.pythonhosted.org index.crates.io static.crates.io; do
+        [[ "$output" == *"\"$host\""* ]]
+    done
+    [[ "$output" != *github* ]]
+    [[ "$output" != *'"*"'* ]]
+}
+
 @test "extra directories are plain paths: globs aren't documented to work there" {
     run setting additionalDirectories
     [ "$status" -eq 0 ]
