@@ -122,6 +122,11 @@
 (deny file-write* (subpath (string-append HOME "/.config/sandbox")))
 (deny file-write* (subpath (string-append HOME "/.config/colima")))   ; ~/.ssh/config includes its ssh_config
 
+;; mise's trust records: `mise trust` writes one, and mise then loads that
+;; repo's config, which can run commands, unprompted on your Mac (ADR-014).
+;; The rest of mise's state, which mise writes as it works, stays writable.
+(deny file-write* (subpath (string-append HOME "/.local/state/mise/trusted-configs")))
+
 ;; Commands on your PATH outside the sandbox
 (deny file-write* (subpath (string-append HOME "/.local/bin")))
 (deny file-write* (subpath "/usr/local"))

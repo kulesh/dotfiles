@@ -5,14 +5,23 @@
 
 load test_helper
 
+settings=$DOTFILES_ROOT/claude/.claude/settings.json
+
 rules() {   # rules <allow|deny|ask>: one per line
-    python3 -I -c 'import json, sys; print("\n".join(json.load(open(sys.argv[1]))["permissions"][sys.argv[2]]))' \
-        "$DOTFILES_ROOT/claude/.claude/settings.json" "$1"
+    python3 -I -c 'import json, sys; print("\n".join(json.load(open(sys.argv[1]))["permissions"].get(sys.argv[2], [])))' \
+        "$settings" "$1"
+}
+
+setting() {   # setting <key.path>: its JSON value
+    python3 -I -c 'import json, sys
+v = json.load(open(sys.argv[1]))
+for k in sys.argv[2].split("."): v = v.get(k) if isinstance(v, dict) else None
+print(json.dumps(v))' "$settings" "$1"
 }
 
 @test "deny and ask rules for commands match their arguments too (:*)" {
-    run bash -c "{ $(declare -f rules); rules deny; rules ask; } | grep '^Bash(' | grep -v ':\*)$'"
-    [ -z "$output" ]
+    local loose=$({ rules deny; rules ask; } | grep '^Bash(' | grep -v ':\*)$' || true)
+    [ -z "$loose" ]
 }
 
 @test "git isn't allowed wholesale: git -c and git config would run anything" {
@@ -27,4 +36,40 @@ rules() {   # rules <allow|deny|ask>: one per line
     for rule in 'Edit(**/.git/hooks/**)' 'Write(**/.git/hooks/**)' 'Edit(**/.git/config)' 'Write(**/.git/config)'; do
         [[ "$output" == *"$rule"* ]]
     done
+}
+
+# Sessions run on their own: a classifier approves routine work and stops
+# what's risky, instead of a prompt for every command. Deny rules and the
+# sandbox's limits still hold.
+@test "sessions start in auto mode, with no ask rules to interrupt them" {
+    [ "$(setting permissions.defaultMode)" = '"auto"' ] || [ "$(setting defaultMode)" = '"auto"' ]
+    [ -z "$(rules ask)" ]
+}
+
+# A sandboxed command may write caches, but nothing on PATH or in mise's
+# installs and trust records: a file there runs, or loads, outside the sandbox.
+@test "the sandbox's extra write paths hold no commands and no mise state" {
+    run setting sandbox.filesystem.allowWrite
+    [[ "$output" == *'"~/.cache"'* ]]
+    for path in '~/.local' '~/.local/bin' '~/.local/share' '~/.local/share/mise' '~/.local/state' \
+        '~/.local/state/mise' '~/.cargo' '~/.cargo/bin' '~/.bun' '~/.bun/bin' '~'; do
+        [[ "$output" != *"\"$path\""* ]]
+    done
+}
+
+@test "extra directories are plain paths: globs aren't documented to work there" {
+    run setting additionalDirectories
+    [ "$status" -eq 0 ]
+    [[ "$output" != *'*'* ]]
+}
+
+# Claude Code finds a skill by the name and description in its SKILL.md.
+@test "every skill names itself after its directory and says when to use it" {
+    for skill in "$DOTFILES_ROOT"/claude/.claude/skills/*/; do
+        name=$(basename "$skill")
+        head -1 "$skill/SKILL.md" | grep -qx -- '---'
+        grep -qx "name: $name" "$skill/SKILL.md"
+        grep -q '^description: .*[Uu]se ' "$skill/SKILL.md"
+    done
+    [ -f "$DOTFILES_ROOT/claude/.claude/skills/visual-explainer/SKILL.md" ]
 }

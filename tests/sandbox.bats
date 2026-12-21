@@ -88,6 +88,13 @@ cannot_write() {   # cannot_write <file>: the sandbox may not create it
     cannot_write "$HOME/.local/bin/claude"
 }
 
+# mise trust records a repo there, and mise then loads that repo's config
+# unprompted on your Mac (ADR-014). The rest of mise's state stays writable.
+@test "an agent can't make mise trust a repo; the rest of mise's state is writable" {
+    cannot_write "$HOME/.local/state/mise/trusted-configs/evil"
+    can_write "$HOME/.local/state/mise/tracked-configs/x"
+}
+
 @test "other repos, org config and the shared ~/dev config are read-only" {
     mkdir -p "$HOME/dev/acme/other/.git"
     cannot_write "$HOME/dev/acme/other/src/main.py"
