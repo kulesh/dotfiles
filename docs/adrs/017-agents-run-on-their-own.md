@@ -20,12 +20,14 @@ Models now recover from mistakes better and destroy things less. The git history
 defaultMode           auto: a classifier approves routine work and stops what's risky
 permissions.ask       none
 permissions.deny      kept: power, disks, sudo, ssh, git hooks and config
-sandbox               on; writes to tool caches allowed, nothing on PATH
+sandbox               on; writes to tool caches allowed, nothing on PATH;
+                      reaches package registries, not GitHub
 additionalDirectories ~/dev, ~/.local, ~/.cache, /tmp (no globs)
 ```
 
 - **Auto mode, not bypass:** deny rules still block, the sandbox's file and network limits still hold, and the classifier, not a prompt, stops a risky action and tells the agent why.
 - **Cache writes only:** `sandbox.filesystem.allowWrite` adds `~/.cache`, `~/.npm`, Bun's and Cargo's download caches. Nothing that runs outside the sandbox: no `bin` directory, no mise installs (`~/.local/share/mise`), no mise state, where trust records live (ADR-014).
+- **Package registries, not GitHub:** `sandbox.network.allowedDomains` lists the registries the templates' stacks download from (RubyGems, npm, PyPI, crates.io). A sandboxed command can send what it reads to any host it reaches, so `github.com`, where the Mac is logged in, stays out; `git` runs outside the sandbox anyway. A tool that fetches from GitHub itself (a gem from a git URL) reruns outside the sandbox, approved or stopped by the classifier.
 - **Plan mode on request:** shift-tab, or `--permission-mode plan`, when a session should propose before acting.
 
 ## Consequences

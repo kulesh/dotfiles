@@ -109,7 +109,16 @@
       "allowUnixSockets": [
         "/var/run/docker.sock"
       ],
-      "allowLocalBinding": true
+      "allowLocalBinding": true,
+      "allowedDomains": [
+        "rubygems.org",
+        "index.rubygems.org",
+        "registry.npmjs.org",
+        "pypi.org",
+        "files.pythonhosted.org",
+        "index.crates.io",
+        "static.crates.io"
+      ]
     },
     "excludedCommands": [
       "git",
