@@ -100,16 +100,13 @@
     "pyright-lsp@claude-plugins-official": true,
     "code-simplifier@claude-plugins-official": true,
     "swift-lsp@claude-plugins-official": true,
-    "rust-analyzer-lsp@claude-plugins-official": true
+    "rust-analyzer-lsp@claude-plugins-official": true,
+    "ruby-lsp@claude-plugins-official": true
   },
   "sandbox": {
     "enabled": true,
     "autoAllowBashIfSandboxed": true,
     "network": {
-      "allowUnixSockets": [
-        "/var/run/docker.sock"
-      ],
-      "allowLocalBinding": true,
       "allowedDomains": [
         "rubygems.org",
         "index.rubygems.org",
@@ -118,12 +115,12 @@
         "files.pythonhosted.org",
         "index.crates.io",
         "static.crates.io"
-      ]
+      ],
+      "allowUnixSockets": [
+        "/var/run/docker.sock"
+      ],
+      "allowLocalBinding": true
     },
-    "excludedCommands": [
-      "git *",
-      "docker *"
-    ],
     "filesystem": {
       "allowWrite": [
         "~/.cache",
@@ -132,12 +129,17 @@
         "~/.cargo/registry",
         "~/.cargo/git"
       ]
-    }
+    },
+    "excludedCommands": [
+      "git *",
+      "docker *"
+    ]
   },
   "effortLevel": "high",
   "companyAnnouncements": [
     "Welcome to Claude Code! (global)"
   ],
+  "tui": "fullscreen",
   "skipDangerousModePermissionPrompt": true,
   "additionalDirectories": [
     "~/dev",
@@ -145,6 +147,5 @@
     "~/.cache",
     "/tmp"
   ],
-  "defaultMode": "auto",
-  "tui": "fullscreen"
+  "defaultMode": "auto"
 }
